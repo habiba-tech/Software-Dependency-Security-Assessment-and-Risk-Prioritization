@@ -15,17 +15,32 @@ This project investigates whether combining vulnerability intelligence, confirme
 
 Out of scope: other ecosystems, dynamic malware execution/sandboxing, full call-graph reachability, automatic updates, IDE integrations/dashboards, ML training.
 
-## Development Status
-- Phase 0: completed (problem understanding/proposal)
-- Phase 1: approved and documented (`docs/phase-1/PHASE1_FINAL_RESEARCH_DESIGN.md`)
-- Phase 2: implemented S0–S5 (S1–S4 validation/parsing/enrichment, C9 severity parsing, S5 findings, A/B/C scoring, SA1–SA10 sensitivity, evaluation and pipeline)
-- **S0–S5: completed; 500 tests passed, 1 pre-existing Windows symlink privilege skip**
+## Project Development Status
+- **Phase 0 — Problem understanding/proposal:** recorded as completed in this project's README; no standalone proposal artifact is present in this repository.
+- **Phase 1 — Final Research Design (Approved):** completed (`docs/phase-1/PHASE1_FINAL_RESEARCH_DESIGN.md`); defines scope, RQ1–RQ3, Approaches A/B/C, SA1–SA10, and evaluation methodology.
+- **Phase 2 — Implementation planning:** completed as planning only (`docs/phase-1/PHASE1_FINAL_RESEARCH_DESIGN.md:8`). The technical implementation workstreams S0–S5 described below are complete.
+- **Phases 3–11:** the original Phase 3–11 roadmap is unavailable in this repository. Their exact names, planned activities, and statuses cannot currently be verified and are not invented here.
+
+## Implementation Workstreams (S0–S5)
+S0–S5 are completed technical implementation stages, **not research phase numbers**. They implement input validation, npm dependency parsing, OSV and OpenSSF enrichment, C9 severity parsing, finding construction, A/B/C scoring, SA1–SA10 sensitivity variants, evaluation metric helpers, and the end-to-end pipeline.
+- Published in GitHub commit `90baffd` (`Complete S0-S5 dependency security assessment implementation`).
+- Verified test result: `500 passed, 1 skipped` (pre-existing Windows symlink privilege limitation in `tests/test_openssf_enrichment.py:1093`).
+- `src/dep_risk/evaluation.py` provides metric helpers only; no experimental evaluation has been executed.
+
+## Research Work Remaining
+Empirical evaluation has **not started**. The following activities and artifacts remain:
+- Preparation of a labeled, multi-project evaluation dataset (none is present in this repository).
+- Actual pipeline execution on real npm projects with reproducible intelligence snapshots.
+- Ground-truth labeling and baseline comparisons across Approaches A, B and C.
+- RQ1–RQ3 experimental evaluation.
+- SA1–SA10 experimental results.
+- Graphs, statistical analysis, discussion and limitations.
+- IEEE research paper and final report.
 
 ## Project Structure
 - `docs/phase-1/` - approved Phase 1 research design and S5 decision tracker
 - `src/dep_risk/` - Python package (S0–S5 implementation; standard library only)
 - `tests/` - pytest suite covering S0–S5
-- `agentic-starter/` - existing template (untouched)
 
 ## Setup (minimal)
 Requires Python 3.11+.
