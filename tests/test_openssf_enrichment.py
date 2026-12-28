@@ -18,7 +18,7 @@ import pytest
 
 from dep_risk import openssf_client
 from dep_risk.dependency_parser import DependencyParseResult, DependencyRecord
-from dep_risk.openssf_client import DEFAULT_MAX_INDEX_BYTES, MAX_MAX_RETRIES, OFFICIAL_CODELOAD, OFFICIAL_REPO, OpenSSFClient, OpenSSFClientConfigurationError, OpenSSFClientError, compute_index_sha256
+from dep_risk.openssf_client import DEFAULT_MAX_ARCHIVE_ENTRIES, DEFAULT_MAX_INDEX_BYTES, DEFAULT_MAX_MEMBER_COUNT, MAX_MAX_RETRIES, OFFICIAL_CODELOAD, OFFICIAL_REPO, OpenSSFClient, OpenSSFClientConfigurationError, OpenSSFClientError, compute_index_sha256
 from dep_risk.openssf_enrichment import enrich_dependencies_with_openssf
 
 _COMMIT_SHA = "a" * 40
@@ -967,6 +967,9 @@ def test_local_directory_total_size_limit(tmp_path: Path):
     ({"max_member_bytes": "10"}, "OSF_CONFIG_INVALID_MAX_MEMBER_BYTES"),
     ({"max_member_count": 0}, "OSF_CONFIG_INVALID_MAX_MEMBER_COUNT"),
     ({"max_member_count": False}, "OSF_CONFIG_INVALID_MAX_MEMBER_COUNT"),
+    ({"max_archive_entries": 0}, "OSF_CONFIG_INVALID_MAX_ARCHIVE_ENTRIES"),
+    ({"max_archive_entries": -1}, "OSF_CONFIG_INVALID_MAX_ARCHIVE_ENTRIES"),
+    ({"max_archive_entries": True}, "OSF_CONFIG_INVALID_MAX_ARCHIVE_ENTRIES"),
     ({"cache_dir": 123}, "OSF_CONFIG_INVALID_CACHE_DIR"),
 ])
 def test_invalid_client_configuration_rejected(kwargs, expected_code):
@@ -2003,4 +2006,124 @@ def test_archive_unsafe_member_paths_rejected(tmp_path: Path, unsafe_name: str):
     res = enrich_dependencies_with_openssf(_parse_result([_dep("safe-pkg", "1.0.0")]), snapshot_path=str(tar_path), cache_dir=str(tmp_path / "cache"))
     assert res.status == "completed_with_errors"
     assert res.errors and res.errors[0].code == "OSF_UNSAFE_ARCHIVE_PATH"
+    assert res.counts["not_found_in_snapshot"] == 0
+
+
+def test_s4_safe_default_caps():
+    assert DEFAULT_MAX_MEMBER_COUNT == 250000
+    assert DEFAULT_MAX_ARCHIVE_ENTRIES == 1000000
+    assert DEFAULT_MAX_INDEX_BYTES == 512 * 1024 * 1024
+    client = OpenSSFClient(cache_dir=None)
+    assert client.max_member_count == 250000
+    assert client.max_archive_entries == 1000000
+    assert client.max_index_bytes == 512 * 1024 * 1024
+
+
+def test_s4_archive_directories_and_irrelevant_files_do_not_consume_relevant_member_limit(tmp_path: Path):
+    records = {f"osv/malicious/npm/pkg{i}/MAL-2025-030{i}.json": _mal_record(f"MAL-2025-030{i}", f"pkg{i}", ["1.0.0"]) for i in range(3)}
+    tar_path = tmp_path / "with_dirs.tar.gz"
+    with tarfile.open(tar_path, "w:gz") as tf:
+        for dirname in ["malicious-packages-sha", "malicious-packages-sha/osv", "malicious-packages-sha/osv/malicious", "malicious-packages-sha/osv/malicious/npm"]:
+            info = tarfile.TarInfo(name=dirname + "/")
+            info.type = tarfile.DIRTYPE
+            tf.addfile(info)
+        for i in range(10):
+            data = f"unrelated {i}".encode("utf-8")
+            info = tarfile.TarInfo(name=f"malicious-packages-sha/README_{i}.txt")
+            info.size = len(data)
+            tf.addfile(info, io.BytesIO(data))
+        for rel, obj in records.items():
+            data = json.dumps(obj).encode("utf-8")
+            info = tarfile.TarInfo(name=f"malicious-packages-sha/{rel}")
+            info.size = len(data)
+            tf.addfile(info, io.BytesIO(data))
+    client = OpenSSFClient(cache_dir=str(tmp_path / "cache"), max_member_count=3, max_archive_entries=100)
+    res = enrich_dependencies_with_openssf(_parse_result([_dep("pkg0", "1.0.0")]), snapshot_path=str(tar_path), client=client)
+    assert res.status == "completed"
+    assert res.errors == []
+    assert res.warnings == []
+    assert res.counts["confirmed_malicious"] == 1
+    index = json.loads(client._index_path(res.snapshot["snapshot_id"]).read_text(encoding="utf-8"))
+    assert index["npm_record_count_indexed"] == 3
+    assert index["record_count_scanned"] == 3
+
+
+def test_s4_archive_total_entry_limit_enforced(tmp_path: Path):
+    buf = io.BytesIO()
+    with tarfile.open(fileobj=buf, mode="w:gz") as tf:
+        for dirname in ["root/", "root/osv/"]:
+            info = tarfile.TarInfo(name=dirname)
+            info.type = tarfile.DIRTYPE
+            tf.addfile(info)
+        data = b"unrelated"
+        info = tarfile.TarInfo(name="root/README.txt")
+        info.size = len(data)
+        tf.addfile(info, io.BytesIO(data))
+    client = OpenSSFClient(cache_dir=None, max_member_count=10, max_archive_entries=2)
+    with pytest.raises(OpenSSFClientError) as exc:
+        list(client._iter_npm_json_members(buf.getvalue()))
+    assert exc.value.error_record.code == "OSF_ARCHIVE_TOO_LARGE"
+    assert "too many entries" in exc.value.error_record.message
+    assert exc.value.error_record.context == {"limit": 2, "entry_count": 3}
+
+
+@pytest.mark.parametrize("unsafe_dir", ["../escape/", "root/../../escape/"])
+def test_s4_archive_unsafe_directory_path_rejected(tmp_path: Path, unsafe_dir: str):
+    buf = io.BytesIO()
+    with tarfile.open(fileobj=buf, mode="w:gz") as tf:
+        info = tarfile.TarInfo(name=unsafe_dir)
+        info.type = tarfile.DIRTYPE
+        tf.addfile(info)
+        data = b"{}"
+        info = tarfile.TarInfo(name="root/osv/malicious/npm/pkg/MAL-2025-0001.json")
+        info.size = len(data)
+        tf.addfile(info, io.BytesIO(data))
+    client = OpenSSFClient(cache_dir=None)
+    with pytest.raises(OpenSSFClientError) as exc:
+        list(client._iter_npm_json_members(buf.getvalue()))
+    assert exc.value.error_record.code == "OSF_UNSAFE_ARCHIVE_PATH"
+
+
+def test_s4_compact_canonical_index_fits_unchanged_index_limit(tmp_path: Path):
+    payload = {
+        "packages": {"pkg": [{"details": "x" * 200} for _ in range(200)]},
+        "warnings": [{"code": "OSF_RANGE_ONLY_RECORD", "message": "y" * 100} for _ in range(1000)],
+    }
+    pretty = json.dumps(payload, ensure_ascii=False, indent=2, sort_keys=True).encode("utf-8")
+    compact = json.dumps(payload, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode("utf-8")
+    limit = (len(pretty) + len(compact)) // 2
+    assert len(compact) <= limit < len(pretty)
+    client = OpenSSFClient(cache_dir=str(tmp_path / "cache"))
+    path = client._index_path("ref-test")
+    client._write_json(path, payload, max_bytes=limit)
+    assert path.read_bytes() == compact
+    assert client._read_json(path, max_bytes=limit) == payload
+
+
+@pytest.mark.parametrize(
+    "member_type",
+    [tarfile.SYMTYPE, tarfile.LNKTYPE, tarfile.CHRTYPE, tarfile.BLKTYPE, tarfile.FIFOTYPE],
+)
+def test_s4_archive_non_regular_members_rejected(tmp_path: Path, member_type: bytes):
+    buf = io.BytesIO()
+    with tarfile.open(fileobj=buf, mode="w:gz") as tf:
+        info = tarfile.TarInfo(name="root/osv/malicious/npm/pkg/link")
+        info.type = member_type
+        info.linkname = "target"
+        info.devmajor = 0
+        info.devminor = 0
+        info.size = 0
+        tf.addfile(info)
+    tar_path = tmp_path / "non_regular.tar.gz"
+    tar_path.write_bytes(buf.getvalue())
+    client = OpenSSFClient(cache_dir=None)
+    with pytest.raises(OpenSSFClientError) as exc:
+        list(client._iter_npm_json_members(buf.getvalue()))
+    assert exc.value.error_record.code == "OSF_UNSAFE_ARCHIVE_ENTRY"
+    assert "non-regular" in exc.value.error_record.message
+    assert exc.value.error_record.context["member"] == "root/osv/malicious/npm/pkg/link"
+    assert isinstance(exc.value.error_record.context["type"], str)
+    res = enrich_dependencies_with_openssf(_parse_result([_dep("safe-pkg", "1.0.0")]), snapshot_path=str(tar_path), cache_dir=str(tmp_path / "cache"))
+    assert res.status == "completed_with_errors"
+    assert res.errors and res.errors[0].code == "OSF_UNSAFE_ARCHIVE_ENTRY"
     assert res.counts["not_found_in_snapshot"] == 0

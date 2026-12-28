@@ -28,7 +28,8 @@ OFFICIAL_CODELOAD = "https://codeload.github.com/ossf/malicious-packages/tar.gz"
 DEFAULT_MAX_DOWNLOAD_BYTES = 512 * 1024 * 1024
 DEFAULT_MAX_ARCHIVE_UNCOMPRESSED_BYTES = 2 * 1024 * 1024 * 1024
 DEFAULT_MAX_MEMBER_BYTES = 10 * 1024 * 1024
-DEFAULT_MAX_MEMBER_COUNT = 200000
+DEFAULT_MAX_MEMBER_COUNT = 250000
+DEFAULT_MAX_ARCHIVE_ENTRIES = 1000000
 DEFAULT_MAX_INDEX_BYTES = 512 * 1024 * 1024
 DEFAULT_MAX_LOCAL_DIRECTORIES = 20000
 DEFAULT_MAX_LOCAL_DEPTH = 32
@@ -89,6 +90,7 @@ def validate_client_config(
     max_archive_uncompressed_bytes: int,
     max_member_bytes: int,
     max_member_count: int,
+    max_archive_entries: int = DEFAULT_MAX_ARCHIVE_ENTRIES,
     max_index_bytes: int = DEFAULT_MAX_INDEX_BYTES,
     max_local_directories: int = DEFAULT_MAX_LOCAL_DIRECTORIES,
     max_local_depth: int = DEFAULT_MAX_LOCAL_DEPTH,
@@ -115,6 +117,7 @@ def validate_client_config(
         ("max_archive_uncompressed_bytes", max_archive_uncompressed_bytes),
         ("max_member_bytes", max_member_bytes),
         ("max_member_count", max_member_count),
+        ("max_archive_entries", max_archive_entries),
         ("max_index_bytes", max_index_bytes),
         ("max_local_directories", max_local_directories),
         ("max_local_depth", max_local_depth),
@@ -832,6 +835,7 @@ class OpenSSFClient:
         max_archive_uncompressed_bytes: int = DEFAULT_MAX_ARCHIVE_UNCOMPRESSED_BYTES,
         max_member_bytes: int = DEFAULT_MAX_MEMBER_BYTES,
         max_member_count: int = DEFAULT_MAX_MEMBER_COUNT,
+        max_archive_entries: int = DEFAULT_MAX_ARCHIVE_ENTRIES,
         max_index_bytes: int = DEFAULT_MAX_INDEX_BYTES,
         max_local_directories: int = DEFAULT_MAX_LOCAL_DIRECTORIES,
         max_local_depth: int = DEFAULT_MAX_LOCAL_DEPTH,
@@ -850,6 +854,7 @@ class OpenSSFClient:
             max_archive_uncompressed_bytes=max_archive_uncompressed_bytes,
             max_member_bytes=max_member_bytes,
             max_member_count=max_member_count,
+            max_archive_entries=max_archive_entries,
             max_index_bytes=max_index_bytes,
             max_local_directories=max_local_directories,
             max_local_depth=max_local_depth,
@@ -866,6 +871,7 @@ class OpenSSFClient:
         self.max_archive_uncompressed_bytes = max_archive_uncompressed_bytes
         self.max_member_bytes = max_member_bytes
         self.max_member_count = max_member_count
+        self.max_archive_entries = max_archive_entries
         self.max_index_bytes = max_index_bytes
         self.max_local_directories = max_local_directories
         self.max_local_depth = max_local_depth
@@ -1027,7 +1033,7 @@ class OpenSSFClient:
         return self._snapshot_dir(snapshot_id) / "archive.tar.gz"
 
     def _write_json(self, path: Path, data: dict[str, Any], max_bytes: int | None = None) -> None:
-        text = json.dumps(data, ensure_ascii=False, indent=2, sort_keys=True)
+        text = json.dumps(data, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
         encoded = text.encode("utf-8")
         if max_bytes is not None and len(encoded) > max_bytes:
             raise OpenSSFClientError(self._err("OSF_INDEX_TOO_LARGE", "OpenSSF index or manifest exceeds size limit", context={"path": str(path), "size": len(encoded), "limit_bytes": max_bytes}))
@@ -1124,17 +1130,20 @@ class OpenSSFClient:
             raise OpenSSFClientError(self._err("OSF_ARCHIVE_TOO_LARGE", "OpenSSF archive exceeds size limit", context={"limit_bytes": self.max_download_bytes, "archive_bytes": len(tar_bytes)}))
         try:
             with tarfile.open(fileobj=io.BytesIO(tar_bytes), mode="r:gz") as tf:
-                member_count = 0
+                entry_count = 0
+                relevant_count = 0
                 total_uncompressed = 0
                 for member in tf:
-                    member_count += 1
-                    if member_count > self.max_member_count:
-                        raise OpenSSFClientError(self._err("OSF_ARCHIVE_TOO_LARGE", "OpenSSF archive has too many members", context={"limit": self.max_member_count, "member_count": member_count}))
-                    if not member.isfile():
-                        continue
-                    safe = self._safe_member_name(member.name)
+                    entry_count += 1
+                    if entry_count > self.max_archive_entries:
+                        raise OpenSSFClientError(self._err("OSF_ARCHIVE_TOO_LARGE", "OpenSSF archive has too many entries", context={"limit": self.max_archive_entries, "entry_count": entry_count}))
+                    safe = self._safe_member_name(member.name.rstrip("/"))
                     if safe is None:
                         raise OpenSSFClientError(self._err("OSF_UNSAFE_ARCHIVE_PATH", "Archive contains unsafe member path", context={"member": member.name}))
+                    if member.isdir():
+                        continue
+                    if not member.isfile():
+                        raise OpenSSFClientError(self._err("OSF_UNSAFE_ARCHIVE_ENTRY", "Archive contains unsupported non-regular member (symlink, hardlink, device, or FIFO)", context={"member": member.name, "type": repr(member.type)}))
                     if member.size > self.max_member_bytes:
                         raise OpenSSFClientError(self._err("OSF_ARCHIVE_TOO_LARGE", "Archive member exceeds size limit", context={"member": member.name, "size": member.size, "limit_bytes": self.max_member_bytes}))
                     total_uncompressed += member.size
@@ -1149,6 +1158,9 @@ class OpenSSFClient:
                         continue
                     if tuple(parts[idx:idx + 3]) not in {("osv", "malicious", "npm"), ("osv", "withdrawn", "npm")}:
                         continue
+                    relevant_count += 1
+                    if relevant_count > self.max_member_count:
+                        raise OpenSSFClientError(self._err("OSF_ARCHIVE_TOO_LARGE", "OpenSSF archive has too many members", context={"limit": self.max_member_count, "member_count": relevant_count}))
                     f = tf.extractfile(member)
                     if f is None:
                         continue

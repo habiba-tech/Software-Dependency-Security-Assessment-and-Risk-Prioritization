@@ -263,6 +263,8 @@ class OSVClient:
                     raw = resp.read()
                     status = getattr(resp, "status", 200)
                     resp_headers = {k.lower(): v for k, v in resp.headers.items()}
+                if status != 200:
+                    raise OSVClientError(self._make_error("OSV_HTTP_ERROR", f"OSV HTTP error {status}", context={"method": method, "status": status, "expected_status": 200, "body_preview": raw[:500].decode('utf-8', errors='replace')}, retryable=False, http_status=status, source_url=url))
             except urlerror.HTTPError as exc:
                 raw = exc.read() if hasattr(exc, "read") else b""
                 status = int(getattr(exc, "code", 0) or 0)

@@ -261,6 +261,8 @@ def _patched_urlopen(items):
         nxt = seq.pop(0)
         if isinstance(nxt, Exception):
             raise nxt
+        if isinstance(nxt, _FakeHTTPResponse):
+            return nxt
         return _FakeHTTPResponse(nxt)
 
     urlrequest.urlopen = fake_urlopen
@@ -986,5 +988,99 @@ def test_empty_vulns_list_remains_no_known_vulnerabilities(tmp_path: Path):
     assert dep.pagination_complete is True
     assert res.counts["no_known_vulnerabilities"] == 1
     assert not any(w.code == "OSV_MALFORMED_VULN_ENTRY" for w in res.warnings)
+
+
+@pytest.mark.parametrize("empty_result", [{}, {"vulns": []}])
+def test_successful_empty_object_and_empty_vulns_list_are_clean(tmp_path: Path, empty_result):
+    client = FakeOSVClient([{"results": [empty_result]}], cache_dir=tmp_path / "cache")
+    res = enrich_dependencies_with_osv(_parse_result([_dep("safe-pkg", "1.0.0")]), client=client)
+    dep = res.dependency_results[0]
+    assert res.status == "completed"
+    assert res.errors == []
+    assert res.warnings == []
+    assert dep.overall_vulnerability_status == "no_known_vulnerabilities"
+    assert dep.check_status == "checked"
+    assert dep.query_status == "success"
+    assert dep.pagination_complete is True
+    assert dep.errors == []
+    assert res.counts["no_known_vulnerabilities"] == 1
+    assert res.counts["errors"] == 0
+    assert res.query_cache_index[0]["source"] == "live_api"
+    assert res.query_cache_index[0]["retrieved_at"] == "2026-01-01T00:00:00Z"
+    assert res.query_cache_index[0]["response_hash"] == "sha256:test"
+
+
+def test_s3_affected_response_regression(tmp_path: Path):
+    client = FakeOSVClient([
+        {"results": [{"vulns": [{"id": "OSV-REG", "modified": "2026-01-01T00:00:00Z"}]}]},
+        {"id": "OSV-REG", "modified": "2026-01-01T00:00:00Z", "affected": [{"package": {"ecosystem": "npm", "name": "pkg"}}]},
+    ], cache_dir=tmp_path / "cache")
+    res = enrich_dependencies_with_osv(_parse_result([_dep("pkg", "1.0.0")]), client=client)
+    dep = res.dependency_results[0]
+    assert res.status == "completed"
+    assert dep.overall_vulnerability_status == "affected"
+    assert [v.vuln_id for v in dep.vulnerabilities] == ["OSV-REG"]
+    assert res.counts["affected"] == 1
+    assert res.counts["no_known_vulnerabilities"] == 0
+
+
+@pytest.mark.parametrize("bad_result", [{"vulns": None}, {"next_page_token": "t1"}, {"unexpected": "value"}])
+def test_s3_unexpected_result_structures_remain_errors(tmp_path: Path, bad_result):
+    client = FakeOSVClient([{"results": [bad_result]}], cache_dir=tmp_path / "cache")
+    res = enrich_dependencies_with_osv(_parse_result([_dep("pkg", "1.0.0")]), client=client)
+    dep = res.dependency_results[0]
+    assert res.status == "completed_with_errors"
+    assert dep.overall_vulnerability_status == "error"
+    assert dep.check_status == "checked_with_errors"
+    assert any(e.code == "OSV_INVALID_RESPONSE" for e in dep.errors)
+    assert res.counts["no_known_vulnerabilities"] == 0
+
+
+def test_s3_invalid_json_remains_error(tmp_path: Path):
+    with _patched_urlopen([b"not-json"]):
+        client = OSVClient(cache_dir=tmp_path / "cache", max_retries=0)
+        res = enrich_dependencies_with_osv(_parse_result([_dep("pkg", "1.0.0")]), client=client)
+    dep = res.dependency_results[0]
+    assert res.status == "completed_with_errors"
+    assert dep.overall_vulnerability_status == "error"
+    assert any(e.code == "OSV_INVALID_JSON" for e in dep.errors)
+    assert res.counts["no_known_vulnerabilities"] == 0
+
+
+def test_s3_http_api_failure_remains_error(tmp_path: Path):
+    with _patched_urlopen([_http_error(400, {"error": "bad request"})]):
+        client = OSVClient(cache_dir=tmp_path / "cache", max_retries=0)
+        res = enrich_dependencies_with_osv(_parse_result([_dep("pkg", "1.0.0")]), client=client)
+    dep = res.dependency_results[0]
+    assert res.status == "completed_with_errors"
+    assert dep.overall_vulnerability_status == "error"
+    assert any(e.code == "OSV_HTTP_ERROR" and e.http_status == 400 for e in dep.errors)
+    assert res.counts["no_known_vulnerabilities"] == 0
+
+
+def test_osv_client_accepts_http_200_empty_object_as_clean(tmp_path: Path):
+    with _patched_urlopen([_FakeHTTPResponse({"results": [{}]}, status=200)]):
+        client = OSVClient(cache_dir=tmp_path / "cache", max_retries=0)
+        res = enrich_dependencies_with_osv(_parse_result([_dep("safe-pkg", "1.0.0")]), client=client)
+    dep = res.dependency_results[0]
+    assert res.status == "completed"
+    assert res.errors == []
+    assert res.warnings == []
+    assert dep.overall_vulnerability_status == "no_known_vulnerabilities"
+    assert dep.query_status == "success"
+    assert res.counts["no_known_vulnerabilities"] == 1
+
+
+@pytest.mark.parametrize("status", [204, 206])
+def test_osv_client_rejects_non_200_success_status(tmp_path: Path, status):
+    with _patched_urlopen([_FakeHTTPResponse({"results": [{}]}, status=status)]):
+        client = OSVClient(cache_dir=tmp_path / "cache", max_retries=0)
+        res = enrich_dependencies_with_osv(_parse_result([_dep("safe-pkg", "1.0.0")]), client=client)
+    dep = res.dependency_results[0]
+    assert res.status == "completed_with_errors"
+    assert dep.overall_vulnerability_status == "error"
+    assert dep.check_status == "checked_with_errors"
+    assert any(e.code == "OSV_HTTP_ERROR" and e.http_status == status for e in dep.errors)
+    assert res.counts["no_known_vulnerabilities"] == 0
 
 

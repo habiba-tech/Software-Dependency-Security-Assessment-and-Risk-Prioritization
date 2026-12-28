@@ -134,6 +134,8 @@ def _extract_vuln_refs(result_obj: Any, page_index: int) -> tuple[list[VulnIDRef
     """Return (refs, ids, raw_result_present, raw_vulns_present, next_page_token)."""
     if not isinstance(result_obj, dict):
         return [], [], False, False, None
+    if result_obj == {}:
+        return [], [], True, True, None
     raw_vulns_present = "vulns" in result_obj
     vulns = result_obj.get("vulns")
     next_page_token = result_obj.get("next_page_token")
