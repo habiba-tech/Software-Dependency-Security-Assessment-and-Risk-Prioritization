@@ -22,7 +22,7 @@ Authoritative central status record: `docs/PHASE_COMPLETION_REGISTER.md` (Phase 
 - **Phase 1 — Research Design and Methodology:** COMPLETED — approved design at `docs/phase-1/PHASE1_FINAL_RESEARCH_DESIGN.md`, decisions at `docs/phase-1/S5_DECISION_TRACKER.md`, record at `docs/phase-1/PHASE1_COMPLETION.md`.
 - **Phase 2 — Research Planning:** COMPLETED (planning only; `docs/phase-1/PHASE1_FINAL_RESEARCH_DESIGN.md:8`, `docs/phase-2/PHASE2_COMPLETION.md`).
 - **Phase 3 — Core Security Engine Implementation (S0–S5):** COMPLETED — published in commits `90baffd` and `34506ca`; `docs/phase-3/PHASE3_COMPLETION.md`.
-- **Phase 4 — Security Engine Audit and Integration:** CONDITIONALLY READY — final audit and owner-approved corrections applied; formal owner closure pending (`docs/phase-4/PHASE4_COMPLETION.md`). **Not closed.**
+- **Phase 4 — Security Engine Audit and Integration:** COMPLETED — formally approved by project owner on 2026-12-30 after final audit, documentation corrections and three owner-approved code hardenings with regression tests (`docs/phase-4/PHASE4_COMPLETION.md`).
 - **Phase 5 — Website Architecture and UI Design:** PENDING APPROVAL — design-only documents in `docs/phase-5/`; implementation not started; authentication Option A/B pending owner decision.
 - **Phase 6–Phase 8:** NOT STARTED.
 - **Phase 9 — Evaluation Dataset and Ground Truth:** IN PROGRESS — E3/E4 preparation evidence exists in untracked `evaluation/`; final ground-truth adjudication and empirical evaluation remain incomplete.
@@ -31,11 +31,11 @@ Authoritative central status record: `docs/PHASE_COMPLETION_REGISTER.md` (Phase 
 ## Implementation Workstreams (S0–S5)
 S0–S5 are completed technical implementation stages, **not research phase numbers**. They implement input validation, npm dependency parsing, OSV and OpenSSF enrichment, C9 severity parsing, finding construction, A/B/C scoring, SA1–SA10 sensitivity variants, evaluation metric helpers, and the end-to-end pipeline.
 - Published in GitHub commits `90baffd` (`Complete S0-S5 dependency security assessment implementation`) and `34506ca` (`Harden OSV and OpenSSF security processing`).
-- Previously verified test result: `545 passed, 1 skipped` (baseline `525 passed, 1 skipped` plus `20` regression tests from Phase 4 corrections; pre-existing Windows symlink privilege limitation in `tests/test_openssf_enrichment.py:1096`). Historical result, not newly executed in this documentation task.
+- Verified test result (reconfirmed 2026-12-30 on commit `47b0ac6`): `545 passed, 1 skipped` (baseline `525 passed, 1 skipped` plus `20` regression tests from Phase 4 corrections; pre-existing Windows symlink privilege limitation in `tests/test_openssf_enrichment.py:1096`).
 - `src/dep_risk/evaluation.py` provides metric helpers only; no experimental evaluation has been executed.
 
 ## Evaluation Preparation Status
-E3 dataset preparation and E4 ground-truth preparation are present as untracked work in `evaluation/`:
+E3 dataset preparation and E4 ground-truth preparation are committed in `evaluation/` (commit `47b0ac6`):
 - `evaluation/dataset/`: 41 candidate npm projects (`P001`–`P041`), 21 accepted with pinned snapshots and collection logs, 20 excluded with documented reasons.
 - `evaluation/ground_truth/`: dependency inventory, NVD CPE evidence candidates, blinded rater sheets, and verified vulnerability, maliciousness and negative-evidence records.
 - These verification records are evidence only; final ground-truth truth labels have **not** been assigned.
@@ -53,7 +53,7 @@ Empirical evaluation has **not started**. The following activities and artifacts
 ## Project Structure
 - `docs/PHASE_COMPLETION_REGISTER.md` - central status record for Phase 0–Phase 11
 - `docs/PHASE_COMPLETION_TEMPLATE.md` - reusable phase completion template and permanent approval rule
-- `docs/phase-0/`–`docs/phase-4/` - individual phase records (Phase 4 conditional; not closed)
+- `docs/phase-0/`–`docs/phase-4/` - individual phase records (Phase 0–4 completed; Phase 4 formally approved 2026-12-30)
 - `docs/phase-1/` - approved Phase 1 research design and S5 decision tracker
 - `docs/phase-5/` - Phase 5 design-only deliverables (pending owner approval)
 - `docs/PROJECT_PROGRESS.md` - progress and evidence tracker
