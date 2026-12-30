@@ -1,4 +1,4 @@
-"""Severity parsing diagnostic models for S5.1."""
+"""Structured models for S5.1–S5.2 severity diagnostics and findings."""
 
 from __future__ import annotations
 

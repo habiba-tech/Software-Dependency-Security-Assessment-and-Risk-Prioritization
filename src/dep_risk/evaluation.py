@@ -33,15 +33,30 @@ def _pearson(x: Sequence[float], y: Sequence[float]) -> float | None:
     return cov / sqrt(var_x * var_y)
 
 
+def _ranked_intersection(
+    baseline: Sequence[ScoredFinding],
+    variant: Sequence[ScoredFinding],
+) -> tuple[list[float], list[float]]:
+    """Genuine rank pairs on the U2 intersection; missing ranks are excluded per U1/U3."""
+
+    base_idx = _index_by_path(baseline)
+    var_idx = _index_by_path(variant)
+    common = sorted(set(base_idx) & set(var_idx))
+    pairs = [
+        (float(base_idx[p].rank), float(var_idx[p].rank))
+        for p in common
+        if base_idx[p].rank is not None and var_idx[p].rank is not None
+    ]
+    return [b for b, _ in pairs], [v for _, v in pairs]
+
+
 def spearman_correlation(
     baseline: Sequence[ScoredFinding],
     variant: Sequence[ScoredFinding],
 ) -> float | None:
-    base_idx = _index_by_path(baseline)
-    var_idx = _index_by_path(variant)
-    common = sorted(set(base_idx) & set(var_idx))
-    ranks_b = [float(base_idx[p].rank if base_idx[p].rank is not None else i + 1) for i, p in enumerate(common)]
-    ranks_v = [float(var_idx[p].rank if var_idx[p].rank is not None else i + 1) for i, p in enumerate(common)]
+    """Spearman correlation over genuine ranks on the U2 intersection (U1/U3)."""
+
+    ranks_b, ranks_v = _ranked_intersection(baseline, variant)
     return _pearson(ranks_b, ranks_v)
 
 
@@ -49,11 +64,9 @@ def kendall_tau_b(
     baseline: Sequence[ScoredFinding],
     variant: Sequence[ScoredFinding],
 ) -> float | None:
-    base_idx = _index_by_path(baseline)
-    var_idx = _index_by_path(variant)
-    common = sorted(set(base_idx) & set(var_idx))
-    x = [float(base_idx[p].rank if base_idx[p].rank is not None else i + 1) for i, p in enumerate(common)]
-    y = [float(var_idx[p].rank if var_idx[p].rank is not None else i + 1) for i, p in enumerate(common)]
+    """Kendall tau-b over genuine ranks on the U2 intersection (U1/U3)."""
+
+    x, y = _ranked_intersection(baseline, variant)
     n = len(x)
     if n < 2:
         return None

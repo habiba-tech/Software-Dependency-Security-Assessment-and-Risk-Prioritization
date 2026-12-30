@@ -55,7 +55,7 @@ def _finding(path: str, *, s_sev: float = 5.0, malicious: bool = False, tier: st
     return finding
 
 
-def _scored(path: str, rank: int, *, tier: str = "High", score: float = 70.0, malicious: bool = False):
+def _scored(path: str, rank: int | None, *, tier: str = "High", score: float = 70.0, malicious: bool = False):
     return ScoredFinding(
         finding=_finding(path, malicious=malicious),
         approach="C",
@@ -159,6 +159,57 @@ def test_kendall_tau_b_exact_value():
     assert math.isclose(kendall_tau_b(baseline, variant), 1.0)
     reversed_variant = [_scored("c", 1), _scored("b", 2), _scored("a", 3)]
     assert math.isclose(kendall_tau_b(baseline, reversed_variant), -1.0)
+
+
+def test_spearman_exact_value_on_complete_ranks():
+    baseline = [_scored("a", 1), _scored("b", 2), _scored("c", 3)]
+    variant = [_scored("a", 1), _scored("c", 2), _scored("b", 3)]
+    assert math.isclose(spearman_correlation(baseline, variant), 0.5)
+
+
+def test_correlations_one_missing_rank_excludes_pair_only():
+    baseline = [_scored("a", 1), _scored("b", 2), _scored("c", 3), _scored("d", 4)]
+    variant = [_scored("a", 1), _scored("c", 2), _scored("b", 3), _scored("d", None)]
+    ranked_baseline = [_scored("a", 1), _scored("b", 2), _scored("c", 3)]
+    ranked_variant = [_scored("a", 1), _scored("c", 2), _scored("b", 3)]
+    assert math.isclose(spearman_correlation(baseline, variant), spearman_correlation(ranked_baseline, ranked_variant))
+    assert math.isclose(kendall_tau_b(baseline, variant), kendall_tau_b(ranked_baseline, ranked_variant))
+    metrics = compare_rankings(baseline, variant)
+    assert metrics["RankDisplacements@5"]["d"] is None
+    assert metrics["MeanRankShift@5"] is None
+    assert metrics["MaxRankShift@5"] is None
+    assert metrics["MissingBaselineTop5Count"] == 1
+
+
+def test_correlations_multiple_missing_ranks_and_none_below_two_pairs():
+    baseline = [
+        _scored("a", 1), _scored("b", 2), _scored("c", 3),
+        _scored("d", None), _scored("e", None),
+    ]
+    variant = [
+        _scored("a", 2), _scored("b", 1), _scored("c", 3),
+        _scored("d", None), _scored("e", None),
+    ]
+    ranked_baseline = [_scored("a", 1), _scored("b", 2), _scored("c", 3)]
+    ranked_variant = [_scored("a", 2), _scored("b", 1), _scored("c", 3)]
+    assert math.isclose(spearman_correlation(baseline, variant), spearman_correlation(ranked_baseline, ranked_variant))
+    assert math.isclose(kendall_tau_b(baseline, variant), kendall_tau_b(ranked_baseline, ranked_variant))
+    one_base = [_scored("a", 1), _scored("b", None)]
+    one_var = [_scored("a", 1), _scored("b", None)]
+    assert spearman_correlation(one_base, one_var) is None
+    assert kendall_tau_b(one_base, one_var) is None
+
+
+def test_correlations_empty_and_incomplete_rank_inputs():
+    assert spearman_correlation([], []) is None
+    assert kendall_tau_b([], []) is None
+    baseline = [_scored("a", 1), _scored("b", 2)]
+    assert spearman_correlation(baseline, []) is None
+    assert kendall_tau_b(baseline, []) is None
+    incomplete_variant = [_scored("a", None), _scored("b", 2)]
+    assert spearman_correlation(baseline, incomplete_variant) is None
+    assert kendall_tau_b(baseline, incomplete_variant) is None
+    assert compare_rankings([], [])["Spearman"] is None
 
 
 def test_evaluate_rq1_unknown_labels_reported_separately():

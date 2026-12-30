@@ -1,0 +1,66 @@
+{
+  "accepted_projects": 21,
+  "total_dependency_records": 10006,
+  "resolved_unique_package_version_units": 5308,
+  "resolved_keyable_occurrences": 9980,
+  "valid_version_records": 9990,
+  "unresolved_inventory_entries": 26,
+  "missing_or_invalid_version_records": 16,
+  "missing_package_name_records": 10,
+  "duplicate_occurrences_across_units": 4672,
+  "units_with_multiple_occurrences": 1523,
+  "occurrence_frequency_distribution": {
+    "1": 3785,
+    "2": 761,
+    "3": 251,
+    "4": 128,
+    "5": 82,
+    "6": 64,
+    "7": 51,
+    "8": 32,
+    "9": 37,
+    "10": 29,
+    "11": 18,
+    "12": 10,
+    "13": 13,
+    "14": 7,
+    "15": 10,
+    "16": 5,
+    "17": 2,
+    "18": 3,
+    "19": 4,
+    "21": 5,
+    "22": 2,
+    "24": 4,
+    "27": 2,
+    "28": 1,
+    "30": 1,
+    "42": 1
+  },
+  "directness_distribution": {
+    "direct": 610,
+    "transitive": 9386,
+    "unknown": 10
+  },
+  "environment_distribution": {
+    "development": 6527,
+    "optional": 139,
+    "production": 253,
+    "unknown": 3087
+  },
+  "record_status_distribution": {
+    "skipped_non_security_eligible": 26,
+    "valid": 6899,
+    "warning": 3081
+  },
+  "warning_code_distribution": {
+    "DEPENDENCY_DEPTH_UNRESOLVABLE": 16,
+    "DEPENDENCY_NAME_UNRESOLVABLE": 10,
+    "DIRECTNESS_UNKNOWN": 10,
+    "ENVIRONMENT_CONFLICT": 443,
+    "ENVIRONMENT_UNKNOWN": 2640,
+    "LOCAL_LINK_UNRESOLVED": 16,
+    "MANIFEST_SECTION_CONFLICT": 4,
+    "PACKAGE_VERSION_MISSING": 16
+  }
+}

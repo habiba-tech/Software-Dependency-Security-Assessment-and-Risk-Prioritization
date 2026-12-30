@@ -167,7 +167,22 @@ def _check_identity(
     for name in _IDENTITY_FIELDS:
         s2_value = s2_data.get(name)
         source_value = source_record.get(name)
-        stage_value = stage_data.get(name, s2_value) if name in _STAGE_TOP_LEVEL_FIELDS else s2_value
+        if name in _STAGE_TOP_LEVEL_FIELDS:
+            if name not in stage_data:
+                raise FindingAlignmentError(
+                    "S5_MISSING_ALIGNMENT",
+                    f"{stage} result is missing top-level identity field '{name}'",
+                    package_path=path,
+                    details={
+                        "stage": stage,
+                        "stage_index": stage_index,
+                        "s2_index": s2_index,
+                        "field": name,
+                    },
+                )
+            stage_value = stage_data[name]
+        else:
+            stage_value = s2_value
         if stage_value != s2_value or source_value != s2_value:
             raise FindingAlignmentError(
                 "S5_CONFLICTING_ALIGNMENT",
@@ -383,7 +398,12 @@ def _build_finding(
                 warnings.append(warning)
                 explanation.append(f"detail_unavailable_limitation:{vuln.vuln_id}")
         s_sev = max(severity_pool)
-        severity_status = "missing_severity_placeholder" if not any(v.has_parsed_severity for v in verified) else "parsed"
+        if not any(v.has_parsed_severity for v in verified):
+            severity_status = "missing_severity_placeholder"
+        elif placeholder_applied:
+            severity_status = "mixed_parsed_and_missing_severity"
+        else:
+            severity_status = "parsed"
         explanation.append(f"severity_aggregation=max_over_verified_affected_vuln_ids:{s_sev:.1f}")
         if placeholder_applied:
             explanation.append(

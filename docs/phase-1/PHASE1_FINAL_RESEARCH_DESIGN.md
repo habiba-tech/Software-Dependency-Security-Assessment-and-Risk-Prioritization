@@ -6,7 +6,8 @@ Software Dependency Security Assessment and Risk Prioritization
 ## Status
 - Phase 1 research design: **Approved by project owner**.
 - Phase 2 planning: completed (planning only).
-- Implementation: **NOT started** (S0 foundation setup only).
+- Implementation: **S0–S5 completed** and published in GitHub commits `90baffd` and `34506ca`; verified test result `525 passed, 1 skipped` (pre-existing Windows symlink privilege limitation in `tests/test_openssf_enrichment.py:1096`).
+- Experimental evaluation: **not started**; verification evidence and rater preparation exist in `evaluation/`, but final ground-truth labels and RQ1–RQ3 / SA1–SA10 experimental results are pending.
 
 This document records approved Phase 1 decisions. It does not contain experimental results.
 
@@ -39,7 +40,7 @@ The project investigates whether combining vulnerability intelligence, confirmed
 - Dynamic malware execution or sandboxing.
 - Full call-graph analysis.
 - Automatic dependency updates.
-- IDE integrations and dashboards.
+- IDE integrations and dashboards (outside the core research engine scope only; a supplementary Track B website provides the professional dark cybersecurity dashboard and must not change this approved methodology).
 - Machine-learning model training.
 
 ## 3. Approved Research Questions
@@ -201,5 +202,5 @@ Use consistent samples, labels, and deduplication across the three approaches. D
 - Use verified fixed versions for remediation recommendations.
 
 ## 12. Implementation Status
-No implementation code, parsing, scanning, scoring engine, or evaluation execution is included in this S0 foundation deliverable.
+S0–S5 implementation is completed and published: input validation, npm dependency parsing, OSV and OpenSSF enrichment, C9 severity parsing, finding construction, A/B/C scoring, SA1–SA10 sensitivity variants, evaluation metric helpers, and the end-to-end pipeline. No experimental evaluation or final ground-truth labeling has been executed.
 

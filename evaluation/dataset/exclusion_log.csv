@@ -1,0 +1,21 @@
+project_id,project_name,repository_url,commit_sha,collection_date,manifest_sha256,lockfile_sha256,lockfile_version,validation_status,validation_errors,validation_warnings,parse_status,dependency_count,exclusion_reason,detail
+P012,appsecco/dvna,https://github.com/appsecco/dvna,9ba473add536f66ac9007966acb2a775dd31277a,2026-12-28,,,,,,,,,package-lock.json_download_failed,HTTP 404
+P014,icebob/vue-express-mongo-boilerplate,https://github.com/icebob/vue-express-mongo-boilerplate,fd48e4af64ec76cb03ccb0c86d3919732f149938,2026-12-28,,,,,,,,,package-lock.json_download_failed,HTTP 404
+P015,contentful/the-example-app.nodejs,https://github.com/contentful/the-example-app.nodejs,d3a5e48bd20ecced4b3c4d77588b48ad8b8779a5,2026-12-28,7ac025262779ec4931888b0b7863e956ef4adba13585a2ed5da54969acd89492,9f75420095f4a244ac93a4175836e3ff737f4cd5d7b60b18397bccea41f1ea84,,invalid,LOCKFILE_VERSION_UNSUPPORTED; LOCKFILE_PACKAGES_MISSING,,,,S1_LOCKFILE_VERSION_UNSUPPORTED_LOCKFILE_PACKAGES_MISSING,
+P016,ijason/NodeJS-Sample-App,https://github.com/ijason/NodeJS-Sample-App,232541ab57e1826999f7ae4d0a0d8092d43eb097,2026-12-28,,,,,,,,,package.json_download_failed,HTTP 404
+P018,hengkiardo/express4-bootstrap-starter,https://github.com/hengkiardo/express4-bootstrap-starter,be2bbf11703b479a4e79d5ca1d52aec102012863,2026-12-28,,,,,,,,,package-lock.json_download_failed,HTTP 404
+P019,passport/todos-express-password,https://github.com/passport/todos-express-password,0505c28e2295ec2c642dc9e8e0f6107e7ba0f8aa,2026-12-28,,,,,,,,,package-lock.json_download_failed,HTTP 404
+P020,steniowagner/mindcast-server,https://github.com/steniowagner/mindcast-server,30b5dee3ca8c732f61fbaa57c9237b83894943ed,2026-12-28,,,,,,,,,package-lock.json_download_failed,HTTP 404
+P022,rickyrauch/nodejs-starter,https://github.com/rickyrauch/nodejs-starter,ae5c9d5f09b888e05ba7b02f3da8ca3f7b6193d2,2026-12-28,,,,,,,,,package-lock.json_download_failed,HTTP 404
+P025,sindresorhus/np,https://github.com/sindresorhus/np,5ca53e9a04158b2fa544fb9523ecb7e6b2db7ddc,2026-12-28,,,,,,,,,package-lock.json_download_failed,HTTP 404
+P026,ruyadorno/ntl,https://github.com/ruyadorno/ntl,7f4126c3a2f6cc77fc36c6e3a93af14122ce22df,2026-12-28,30b1cdfc16f625d10ac6a019e2f04ec59bc1283536ea9fa9e10af5d0d5e65d57,d5b0e9a38440d1edfdf79e83e306d7260144102553e9dcfbc6e84d383c2a76ba,,invalid,LOCKFILE_VERSION_UNSUPPORTED; LOCKFILE_PACKAGES_MISSING,,,,S1_LOCKFILE_VERSION_UNSUPPORTED_LOCKFILE_PACKAGES_MISSING,
+P028,nobrainr/typescript-webpack-starter,https://github.com/nobrainr/typescript-webpack-starter,7e36d52e2bf6dbd1ec6541b5261f1b2a324ab17c,2026-12-28,bd6a41dbeda529127d43cef82a5541b4b038fad1aec0619f7e0c80a3178abde5,2b690249d53abd4d9305264e43d4f1cf14c453c5464b4f73e379b20e61afdd8e,,invalid,LOCKFILE_VERSION_UNSUPPORTED; LOCKFILE_PACKAGES_MISSING,,,,S1_LOCKFILE_VERSION_UNSUPPORTED_LOCKFILE_PACKAGES_MISSING,
+P029,DataDog/guarddog,https://github.com/DataDog/guarddog,a8251ef22d5fcf67c5e40495a997560b5ded742e,2026-12-28,,,,,,,,,package.json_download_failed,HTTP 404
+P030,safedep/vet,https://github.com/safedep/vet,6172c8f0d039250c37322df1033aac76bc8b29dd,2026-12-28,,,,,,,,,package-lock.json_download_failed,HTTP 404
+P031,oracle/macaron,https://github.com/oracle/macaron,7a4d339244cf51595575772ffe3981a1264761be,2026-12-28,,,,,,,,,package.json_download_failed,HTTP 404
+P033,triconinfotech/shai-hulud-malicious-packages,https://github.com/triconinfotech/shai-hulud-malicious-packages,3fc017d8bd549431f35a0b31d6023fdeeb61bb68,2026-12-28,,,,,,,,,package.json_download_failed,HTTP 404
+P034,afine-com/glassworm-hunter,https://github.com/afine-com/glassworm-hunter,dd4f650d776e0d3c11a2d2bde9b0b4e9fa15cb24,2026-12-28,,,,,,,,,package.json_download_failed,HTTP 404
+P035,githubnext/amalfi-artifact,https://github.com/githubnext/amalfi-artifact,9d15930a52dd1949615005dce240bb628cec7860,2026-12-28,,,,,,,,,package.json_download_failed,HTTP 404
+P036,endevco/osv-bloom,https://github.com/endevco/osv-bloom,9c43ad139fab6b62c075d6730d4238189d8b2297,2026-12-28,,,,,,,,,package.json_download_failed,HTTP 404
+P039,eslint/eslint,https://github.com/eslint/eslint,04738964de397f8f5c57e0a38de0076877f241be,2026-12-28,,,,,,,,,package-lock.json_download_failed,HTTP 404
+P041,fastify/fastify,https://github.com/fastify/fastify,afd9d3125b9cbe003da29fe1640f4e2bd2d56e36,2026-12-28,,,,,,,,,package-lock.json_download_failed,HTTP 404

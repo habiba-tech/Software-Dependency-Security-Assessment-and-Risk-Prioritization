@@ -239,6 +239,34 @@ def test_all_verified_vulnerabilities_missing_severity_get_2_0_placeholder():
     assert finding.has_any_parsed_severity is False
 
 
+def test_all_parsed_severity_status_is_parsed():
+    specs = [{"path": "node_modules/parsed", "evidence": [{"vuln_id": "GHSA-P", "severity": [{"type": "CVSS_V3", "score": 7.5}]}]}]
+    finding = build_findings(*_make_inputs(specs)).security_findings[0]
+    assert finding.severity_status == "parsed"
+    assert finding.severity_placeholder_applied is False
+    assert finding.has_any_parsed_severity is True
+
+
+def test_mixed_parsed_and_missing_severity_status_is_not_parsed():
+    specs = [
+        {
+            "path": "node_modules/mixed-severity",
+            "evidence": [
+                {"vuln_id": "GHSA-M", "severity": [{"type": "CVSS_V2", "score": 7.5}]},
+                {"vuln_id": "GHSA-P", "severity": [{"type": "CVSS_V3", "score": 7.5}]},
+            ],
+        }
+    ]
+    finding = build_findings(*_make_inputs(specs)).security_findings[0]
+    assert finding.severity_status == "mixed_parsed_and_missing_severity"
+    assert finding.has_any_parsed_severity is True
+    assert finding.severity_placeholder_applied is True
+    assert finding.missing_severity_vuln_ids == ["GHSA-M"]
+    assert finding.severity_pool == [2.0, 7.5]
+    assert finding.s_sev == 7.5
+    assert "severity_unknown_placeholder_applied_to=GHSA-M" in finding.explanation
+
+
 def test_malicious_only_and_mixed_findings():
     specs = [
         {"path": "node_modules/mal-only", "malicious_status": "confirmed_malicious"},
@@ -326,3 +354,39 @@ def test_alignment_fail_closed_on_status_conflict():
     with pytest.raises(FindingAlignmentError) as exc:
         build_findings(parse_result, osv_result, openssf_result)
     assert exc.value.code == "S5_CONFLICTING_ALIGNMENT"
+
+
+@pytest.mark.parametrize("stage", ["S3", "S4"])
+@pytest.mark.parametrize(
+    ("field", "expected_code"),
+    [
+        ("package_path", "S5_AMBIGUOUS_ALIGNMENT"),
+        ("package_name", "S5_MISSING_ALIGNMENT"),
+        ("package_version", "S5_MISSING_ALIGNMENT"),
+        ("security_match_eligible", "S5_MISSING_ALIGNMENT"),
+    ],
+)
+def test_alignment_fail_closed_on_missing_top_level_identity_field(stage, field, expected_code):
+    parse_result, osv_result, openssf_result = _make_inputs([{"path": "node_modules/a"}])
+    stage_container = osv_result if stage == "S3" else openssf_result
+    stage_data = stage_container.dependency_results[0].to_dict()
+    del stage_data[field]
+    stage_container.dependency_results[0] = stage_data
+    with pytest.raises(FindingAlignmentError) as exc:
+        build_findings(parse_result, osv_result, openssf_result)
+    assert exc.value.code == expected_code
+    if field != "package_path":
+        assert exc.value.details["field"] == field
+
+
+@pytest.mark.parametrize("stage", ["S3", "S4"])
+@pytest.mark.parametrize("field", ["package_name", "package_version", "security_match_eligible"])
+def test_alignment_fail_closed_on_none_top_level_identity_field(stage, field):
+    parse_result, osv_result, openssf_result = _make_inputs([{"path": "node_modules/a"}])
+    stage_result = (osv_result if stage == "S3" else openssf_result).dependency_results[0]
+    setattr(stage_result, field, None)
+    with pytest.raises(FindingAlignmentError) as exc:
+        build_findings(parse_result, osv_result, openssf_result)
+    assert exc.value.code == "S5_CONFLICTING_ALIGNMENT"
+    assert exc.value.details["field"] == field
+    assert exc.value.details["stage_value"] is None
