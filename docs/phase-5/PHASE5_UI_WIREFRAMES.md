@@ -1,7 +1,8 @@
 # Phase 5 — Dashboard Navigation and Wireframes
 
 ## Status and Scope
-- Design artifact only; no React/TypeScript/Tailwind/Recharts implementation in Phase 5.
+- Design artifact only; no React/TypeScript/Tailwind/Recharts implementation in Phase 5. Phase 5 remains `PENDING APPROVAL`.
+- Owner decision **D-P5-01 — Authentication Architecture: APPROVED — Option B (server-side MongoDB sessions)**; D-P5-02–D-P5-12 remain **PENDING OWNER APPROVAL** (see `PHASE5_WEBSITE_ARCHITECTURE.md` §11). The UI relies on the approved `HttpOnly`/`Secure`/`SameSite=Strict` session cookie with CSRF tokens on state-changing requests; no JWT, refresh token or session token in JavaScript/localStorage. Password-reset, password-change and detailed session lifecycle UI remain **pending under D-P5-05**.
 - Professional **dark cybersecurity dashboard** for developers and researchers (supplementary Track B; outside core research engine scope).
 - **All example numbers and rows in the wireframes below are MOCK DATA for layout illustration only; never treat them as real results.** All runtime numbers, ranks, tiers, explanations, evidence statuses, and metrics are rendered verbatim from `src/dep_risk` outputs via bounded API projections; no client-side scoring and no fabricated results.
 - Nullable honesty: `rank: null` renders `unranked (U1–U3)`, `s_sev: null` / `severity_aggregate: null` / `score: null` render `— (unknown / not available)`, and `unranked_or_excluded` entries are shown in a separate panel; null is never displayed as `0`, a zero risk score, "safe", or an artificial rank such as `i + 1`.
@@ -32,6 +33,11 @@
 |  [user menu | role badge | logout]                            |
 +---------------------------------------------------------------+
 ```
+- **Role-specific navigation and permissions:**
+  - `developer` (owner): full navigation; manages own projects, uploads, assessments, assignments, reports, own sessions and own audit-log view.
+  - `researcher`: read-only navigation to Overview, assigned Projects, Findings, Risk Rankings, Sensitivity, History & Compare, Reports and Research (read-only); Upload & Analyze, assignment management, settings mutations and ground-truth/reviewer adjudication UI are hidden/disabled; visibility ends immediately when assignment is revoked.
+  - `admin`: operational user-management and maintenance views only; no access to other users' raw project data without explicit authorization; administrative break-glass UI is **pending under D-P5-10**.
+  - Audit-log view: owner-scoped read of the caller's audit events (visibility/retention pending under D-P5-08).
 
 ## 3. Page Wireframes
 ### Overview — [MOCK DATA]
@@ -151,10 +157,35 @@ Curated read-only summaries are served from MongoDB (`research_overview`); no we
 | Reports: [Download exact engine JSON artifact link]               |
 |          [Download readable report (streamed)]                    |
 |          Large results: metadata + artifact download link         |
-| Settings: profile, password, sessions, export/delete own data     |
+| Settings: profile, password change, active sessions, own audit    |
+|           log view, export/delete own data                        |
 +-------------------------------------------------------------------+
 ```
-Reports stream from immutable SHA-256-addressed artifacts outside the web root; final report/download size limits and artifact-store location are **pending owner decisions**.
+Reports stream from immutable SHA-256-addressed artifacts outside the web root with authorized, hash-verified downloads, safe attachment/`nosniff` headers and bounded streaming; final report/download size limits and artifact-store location are **pending under D-P5-04**, and audit-log visibility/retention is **pending under D-P5-08**. All state-changing forms send the CSRF token; no session token is stored in JavaScript/localStorage. Password-change, active-session list/revoke and audit-view details remain **pending under D-P5-05/D-P5-08**.
+
+### Password Reset (pending design under D-P5-05)
+```text
++-------------------------------------------------------------------+
+| Request Password Reset                                            |
+| [Email] [Submit] -> generic confirmation (no account enumeration) |
+| Confirm Password Reset                                            |
+| [Token from single-use short-lived link] [New password] [Confirm] |
+| -> rotate/revoke sessions and redirect to login                   |
++-------------------------------------------------------------------+
+```
+Password-reset views are documented as a pending design under **D-P5-05**; they do not approve a final token TTL, lockout policy or breached-password policy.
+
+### Loading, Failure, Retry and Service-Outage States
+```text
++-------------------------------------------------------------------+
+| Loading: skeleton loaders; async jobs show queued | running       |
+| Failure: sanitized generic auth/rate-limit errors; [Retry]         |
+| Service outage (OSV/OpenSSF): "unknown / not available" notice;   |
+|   never "safe", "not found", or 0 risk; partial/failed preserved   |
+| Empty state: explicit, no fabricated findings or ranks            |
++-------------------------------------------------------------------+
+```
+Distinguish **unknown** (upstream unavailable/not checked), **unavailable / not applicable** (`—`, null severity/score) and **zero** (an actual numeric `0` from the engine); null is never rendered as `0`, zero risk, "safe", or an artificial rank such as `i + 1`.
 
 ## 4. Recharts Placement Summary
 | Page | Chart | Data source (exact engine output) |
@@ -169,7 +200,11 @@ Reports stream from immutable SHA-256-addressed artifacts outside the web root; 
 Chart values above are illustrative `[MOCK DATA]`; runtime charts use verbatim API projections only, with no client-side scoring or ranking.
 
 ## 5. Accessibility and Integrity Rules (Phase 8 testing scope)
-- WCAG 2.1 AA contrast, keyboard navigation, focus rings, ARIA labels on charts/tables, screen-reader text for color-coded tiers (to be verified in Phase 8).
+- WCAG 2.1 AA contrast (including tier colors and muted text on `#0B1220`/`#111C2E`), keyboard navigation, focus rings, ARIA labels on charts/tables, and screen-reader text for color-coded tiers (to be verified in Phase 8).
+- **Chart accessibility:** every Recharts visualization is paired with a screen-reader-friendly equivalent data table containing the exact engine values; charts expose accessible titles/labels and keyboard-accessible filters.
 - Responsive: 1440px desktop, 1024px tablet, 375px mobile (sidebar collapses) (to be verified in Phase 8).
-- Empty/error states always explicit; upstream outages display `unknown` preservation notice, never "safe", "not found", or zero risk.
-- No client-side formula recomputation, no null→`0`/`i + 1` coercion, no fabricated findings, no automated remediation buttons, no ground-truth labeling UI.
+- Empty, loading, failure, retry and service-outage states are always explicit; upstream outages display an `unknown` preservation notice, never "safe", "not found", or zero risk; unknown, unavailable and zero are clearly distinguished.
+- No client-side formula recomputation, no null→`0`/`i + 1` coercion, no fabricated findings, no automated remediation buttons, no ground-truth labeling UI and no reviewer adjudication functionality.
+
+## 6. Owner Decision Status
+D-P5-01 is **APPROVED — Option B (server-side MongoDB sessions)**. D-P5-02 through D-P5-12 remain **PENDING OWNER APPROVAL**; see `PHASE5_WEBSITE_ARCHITECTURE.md` §11 for the full decision register.
