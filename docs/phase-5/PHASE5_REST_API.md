@@ -2,7 +2,7 @@
 
 ## Status and Scope
 - Design artifact only; no FastAPI application code or dependency installation is part of Phase 5. Phase 5 remains `PENDING APPROVAL`.
-- Owner decision **D-P5-01 — Authentication Architecture: APPROVED — Option B (server-side MongoDB sessions)**; D-P5-02–D-P5-12 remain **PENDING OWNER APPROVAL** (see `PHASE5_WEBSITE_ARCHITECTURE.md` §11).
+- Owner decisions: **D-P5-01 — Authentication Architecture: APPROVED — Option B (server-side MongoDB sessions)**; **D-P5-02 — Researcher Assignment Authority and Cache Revocation: APPROVED — Option A**; D-P5-03–D-P5-12 remain **PENDING OWNER APPROVAL** (see `PHASE5_WEBSITE_ARCHITECTURE.md` §11).
 - Base path: `/api/v1`; content type `application/json`; OpenAPI 3.1 generated from FastAPI + Pydantic v2 schemas.
 - Companion docs: `PHASE5_WEBSITE_ARCHITECTURE.md`, `PHASE5_MONGODB_DESIGN.md`, `PHASE5_UI_WIREFRAMES.md`.
 
@@ -10,6 +10,7 @@
 - Identifiers: `project_id`, `upload_id` as ObjectId strings; `assessment_id` as UUID string.
 - All timestamps UTC ISO-8601; all scores/ranks/evidence come verbatim from `src/dep_risk`.
 - **Approved authentication (D-P5-01 Option B):** server-side MongoDB session with an opaque token sent only in an `HttpOnly`, `Secure`, `SameSite=Strict` cookie; no JWT, no bearer token, no `/auth/refresh`, no token in JavaScript/localStorage. All cookie-authenticated state-changing requests require `X-CSRF-Token` (CSRF strategy detail pending under D-P5-05); server-side session revocation takes effect immediately. Authentication and rate-limit errors are generic to avoid account/resource enumeration and cross-owner existence leaks.
+- **Approved authorization and caching (D-P5-02 Option A):** every protected project, assessment, comparison and artifact request verifies ownership or an active assignment against MongoDB; shared sensitive response caching is prohibited and authenticated project and artifact responses use `Cache-Control: no-store`.
 - Idempotency (proposed): `Idempotency-Key` header on `POST /projects/{project_id}/uploads` and `POST /projects/{project_id}/assessments`, tracked in `idempotency_keys` keyed by `(owner_id, route, key)` with request hash, original response/resource ID, and TTL metadata. Idempotency TTL and exact orchestration-parameter equality rules are **pending owner decisions under D-P5-03**.
 - Pagination: `limit` (default 50, max 200), `cursor`/`offset`, `sort`, `filter`; max response size enforced.
 - Rate limiting per user/IP on auth, upload, and assessment endpoints; exact thresholds and lockout policy are **pending under D-P5-07**.
@@ -31,8 +32,10 @@
 | GET | `/projects/{project_id}` | Project detail (owner or active assignment) | `200` / `404` |
 | PATCH | `/projects/{project_id}` | Update metadata (owner only; CSRF required) | `200` / `403`, `404` |
 | DELETE | `/projects/{project_id}` | Soft-delete project (owner only; CSRF required) | `204` / `403`, `404` |
-| POST | `/projects/{project_id}/assignments` | Grant researcher read-only assignment (owner-only authority, proposed pending under D-P5-02; CSRF required) | `201` / `403`, `409` |
-| DELETE | `/projects/{project_id}/assignments?researcher_id={researcher_id}` | Revoke researcher assignment using required `researcher_id` query parameter (owner-only authority, proposed pending under D-P5-02; CSRF required) | `204` / `403`, `404` |
+| POST | `/projects/{project_id}/assignments` | Create fixed `read_only` researcher assignment; no automatic expiry (owner-only authority, approved D-P5-02 Option A; CSRF required) | `201` / `403`, `409` |
+| GET | `/projects/{project_id}/assignments` | List assignments for an owned project (approved owner-listing capability under D-P5-02 Option A; exact path, payload, response contract and revoked-assignment listing scope are proposed and not separately owner-approved) | `200` / `403`, `404` |
+| DELETE | `/projects/{project_id}/assignments?researcher_id={researcher_id}` | Explicitly revoke researcher assignment using required `researcher_id` query parameter; effective on the next protected request without revoking the login session (owner-only authority, approved D-P5-02 Option A; CSRF required) | `204` / `403`, `404` |
+| GET | `/assignments/me` | List the authenticated researcher's own active assignments (approved researcher self-view capability under D-P5-02 Option A; exact path, payload and response contract are proposed and not separately owner-approved) | `200` / `401` |
 | POST | `/projects/{project_id}/uploads` | Upload `package.json` + `package-lock.json` (CSRF required) | `201` / `400`, `403`, `409`, `413`, `422` |
 | GET | `/uploads/{upload_id}` | Upload metadata/validation summary | `200` / `404` |
 | POST | `/projects/{project_id}/assessments` | Start async S1–S5 assessment (owner only; CSRF required) | `202` / `400`, `403`, `409`, `422`, `429` |
@@ -41,13 +44,15 @@
 | GET | `/assessments/{assessment_id}/findings` | Paginated/filterable findings by approach (`A`/`B`/`C`), including unranked/excluded entries | `200` / `404` |
 | GET | `/assessments/{assessment_id}/scores` | Score distributions, tier counts, rankings | `200` / `404` |
 | GET | `/assessments/{assessment_id}/sensitivity` | SA1–SA10 15 variants and metrics | `200` / `404` |
-| GET | `/assessments/{assessment_id}/report` | Authorized, hash-verified, safe-header bounded stream of exact engine JSON or generated report artifact | `200` / `404` |
+| GET | `/assessments/{assessment_id}/report` | Freshly authorized, hash-verified, `Cache-Control: no-store`, safe-header bounded stream of exact engine JSON or generated report artifact | `200` / `404` |
 | GET | `/projects/{project_id}/assessments` | Assessment history | `200` / `404` |
-| POST | `/assessments/compare` | Compare two completed assessments; authorize **both** project IDs with no cross-owner existence leaks (CSRF required) | `200` / `400`, `404` |
+| POST | `/assessments/compare` | Compare two completed assessments; authorize **both** project IDs against MongoDB, researchers limited to same-owner projects with active authorization, no cross-owner existence leaks (CSRF required; approved D-P5-02 Option A) | `200` / `400`, `404` |
 | GET | `/research/overview` | Curated read-only E3/E4 preparation summary and future Phase 10 results from MongoDB; no direct `evaluation/` access | `200` / `403` |
 | GET | `/audit-logs` | Paginated owner-scoped read of the caller's audit events (visibility/retention pending under D-P5-08) | `200` / `401` |
 
 `GET /research/experiments` is deferred until Phase 10; no RQ1–RQ3 execution or ground-truth labels exist in Phase 5.
+
+`GET /projects/{project_id}/assignments` and `GET /assignments/me` are proposed endpoints expressing the approved owner-listing and researcher-self-view capabilities of D-P5-02 Option A; their exact paths, payloads and response contracts are proposed documentation details and are not separately approved by D-P5-02. Whether the owner's assignment listing includes revoked assignments historically or only active assignments remains unspecified and requires clarification.
 
 ## 3. Error Envelope
 ```json
@@ -69,11 +74,11 @@
   - No JWT access tokens, no rotating refresh tokens, no `/auth/refresh`, and no token in JavaScript/localStorage. Previous Option A is not selected.
   - Password-reset, password-change and detailed session lifecycle (idle/absolute TTL, lockout, breached-password policy, CSRF strategy detail) remain **pending under D-P5-05**; single-use, short-lived, securely hashed password-reset tokens are a documented requirement, not an approved final design.
 - RBAC:
-  - `developer` (owner): full CRUD on own projects/uploads/assessments/findings/reports, own session/audit views; sole authority to grant/revoke researcher assignments (**owner-only, proposed pending under D-P5-02**).
-  - `researcher`: read-only access to curated `GET /research/overview` summaries and project data only while an active `project_assignments` record exists; no writes, deletes, assessment runs, assignment management, or ground-truth creation; no administrative privileges.
+  - `developer` (owner): full CRUD on own projects/uploads/assessments/findings/reports, own session/audit views; exclusively creates, views and revokes researcher assignments and lists assignments for owned projects (**approved D-P5-02 Option A**).
+  - `researcher`: fixed `read_only` access to curated `GET /research/overview` summaries and project data only while an active `project_assignments` record exists; can view their own active assignments; may compare only projects belonging to the same owner for which they have active authorization; no writes, deletes, assessment runs, assignment management, or ground-truth creation; no administrative privileges.
   - `admin`: user management and operational maintenance only; never accesses raw secrets, other users' project data without explicit authorization, or executes packages; administrative break-glass access is **pending under D-P5-10**.
-- Authorization enforced in repository queries via `owner_id` plus active assignment check on every protected resource read and artifact download; comparison requests authorize **both** project IDs; no cross-owner existence leaks (IDOR prevention).
-- Assignment revocation invalidates access immediately on subsequent checks; no sensitive cross-user cached responses; cached-data revocation behaviour is **pending under D-P5-02**.
+- Authorization enforced in repository queries via `owner_id` plus active assignment check against MongoDB on every protected project, assessment, comparison and artifact request; comparison requests authorize **both** project IDs; no cross-owner existence leaks (IDOR prevention); shared sensitive response caching is prohibited and authenticated project and artifact responses use `Cache-Control: no-store` (approved D-P5-02 Option A).
+- Assignments do not expire automatically; explicit revocation takes effect on the next protected request but does not revoke the researcher's entire login session; artifact downloads require fresh authorization on every request (approved D-P5-02 Option A).
 - TLS required; secrets from environment/secret manager; append-only audit logging of auth events with bounded retention and tamper protection (**D-P5-08** pending); generic authentication and rate-limit error responses; rate limits and account lockout thresholds **pending under D-P5-07**.
 
 ## 5. Upload Security Design
@@ -93,26 +98,28 @@
 - Duplicate assessments are deduplicated only when the same `upload_id` and identical orchestration parameters are supplied; otherwise a new immutable assessment is created.
 - Exact TTL and orchestration-parameter equality rules are **pending owner decisions under D-P5-03**.
 
-## 7. Researcher Assignments and Access Rules
-- `POST /projects/{project_id}/assignments` grants `scope: "read_only"` to a `researcher_id` for `project_id`; `DELETE /projects/{project_id}/assignments?researcher_id={researcher_id}` requires the `researcher_id` query parameter and revokes it (`revoked_at` set).
-- Owner-only grant/revoke authority is **proposed pending under D-P5-02**; no administrator grant path and no escalation to developer write permissions.
-- Active assignment (`revoked_at` is null) is checked on every read; revocation invalidates access immediately on subsequent checks; no sensitive cross-user cached responses; cached-data revocation behaviour is **pending under D-P5-02**.
+## 7. Researcher Assignments and Access Rules (approved D-P5-02 Option A)
+- Project owners exclusively create, view and revoke researcher assignments: `POST /projects/{project_id}/assignments` grants fixed `scope: "read_only"` to a `researcher_id` for `project_id`; `GET /projects/{project_id}/assignments` is a proposed endpoint for listing assignments for an owned project; `DELETE /projects/{project_id}/assignments?researcher_id={researcher_id}` requires the `researcher_id` query parameter and explicitly revokes it (`revoked_at` set).
+- Assignments do not expire automatically; revocation is explicit. No administrator grant path and no escalation to developer write permissions.
+- Every protected project, assessment, comparison and artifact request must verify ownership or an active assignment (`revoked_at` is null) against MongoDB. Researchers may compare only projects belonging to the same owner for which they have active authorization.
+- Shared sensitive response caching is prohibited; authenticated project and artifact responses use `Cache-Control: no-store`. Artifact downloads require fresh authorization on every request.
+- Assignment revocation takes effect on the next protected request but does not revoke the researcher's entire login session. Owners can list assignments for their projects, and researchers can view their own active assignments (`GET /assignments/me` is a proposed endpoint for this self-view). The exact paths, payloads and response contracts of `GET /projects/{project_id}/assignments` and `GET /assignments/me` are proposed documentation details and are not separately approved by D-P5-02. Whether the owner's assignment listing includes revoked assignments historically or only active assignments remains unspecified and requires clarification.
 - Assignment grants/revocations are recorded in append-only `audit_logs`.
 
 ## 8. Artifact and Large-Result Responses
 - MongoDB imposes a 16 MB BSON document limit; website collections (including `sensitivity_runs`) target ≤ 8 MB per document. Never assume a complete `_jsonable` engine result or generated report fits inline.
 - **Canonical serialization boundary:** at assessment completion the engine adapter serializes `_jsonable(pipeline.assess_dependencies(...))` once to exact bytes, computes SHA-256 over those bytes, writes the immutable SHA-256-addressed artifact outside the web root, and stores `result_ref`, `result_sha256`, `result_bytes`, `result_media_type`, size classification and bounded projections in MongoDB; the artifact is never modified, truncated, or reserialized afterward and is the canonical source for `assessments.projections`, `findings`, and `sensitivity_runs`.
 - `GET /assessments/{assessment_id}` returns metadata, `result_ref`, `result_sha256`, `result_bytes`, `result_media_type`, size classification, and bounded projections; large responses include an authorized artifact download link. Raw artifact paths are never exposed to clients.
-- `GET /assessments/{assessment_id}/report` requires owner/active-assignment authorization, verifies the artifact SHA-256 before download, and streams with safe headers (`Content-Disposition: attachment`, `X-Content-Type-Options: nosniff`) and bounded size handling; final report/download size limits and artifact-store technology/location are **pending owner decisions under D-P5-04**.
+- `GET /assessments/{assessment_id}/report` requires fresh owner/active-assignment authorization on every request, verifies the artifact SHA-256 before download, and streams with `Cache-Control: no-store`, safe headers (`Content-Disposition: attachment`, `X-Content-Type-Options: nosniff`) and bounded size handling; final report/download size limits and artifact-store technology/location are **pending owner decisions under D-P5-04**.
 - Preserve nullable `rank: int | null`, `s_sev: float | null`, `severity_aggregate: float | null`, `score: float | null` (including `score_a/b/c` and applicable breakdown fields where upstream is unavailable), `unranked_or_excluded`, and all evidence/status fields verbatim; never coerce null to zero or `i + 1`, and never compute scores/ranks client-side.
 
 ## 9. Security Requirements Checklist
-1. Owner and active-assignment authorization on every protected resource read.
-2. Owner/active-assignment authorization for every artifact download.
-3. Authorization for both project IDs in comparison requests.
+1. Owner and active-assignment authorization against MongoDB on every protected project, assessment, comparison and artifact request.
+2. Fresh owner/active-assignment authorization for every artifact download.
+3. Authorization for both project IDs in comparison requests, with researcher comparison restricted to same-owner projects with active authorization.
 4. No cross-owner existence leaks (generic `401`/`429`, out-of-scope resources return `404`).
-5. Immediate access invalidation after assignment revocation.
-6. No sensitive cross-user cached responses.
+5. Assignment revocation takes effect on the next protected request but does not revoke the researcher's entire login session.
+6. Shared sensitive response caching is prohibited; authenticated project and artifact responses use `Cache-Control: no-store`.
 7. Bounded upload memory and processing.
 8. Rejection of archives, executables, symlinks and path traversal.
 9. No package installation or execution.
@@ -126,6 +133,8 @@
 17. Append-only audit logging with appropriate retention and tamper protection (pending under D-P5-08).
 18. Redaction of credentials, tokens and sensitive package contents from logs.
 19. Egress allowlisting for OSV and the pinned OpenSSF codeload source (pending under D-P5-10).
+20. Fixed `read_only` assignments without automatic expiry; revocation is explicit.
+21. Owners list assignments for their projects; researchers view their own active assignments (exact paths/payloads proposed; revoked-assignment listing scope unspecified).
 
 ## 10. Owner Decision Status
-D-P5-01 is **APPROVED — Option B (server-side MongoDB sessions)**. D-P5-02 through D-P5-12 remain **PENDING OWNER APPROVAL**; see `PHASE5_WEBSITE_ARCHITECTURE.md` §11 for the full decision register.
+D-P5-01 is **APPROVED — Option B (server-side MongoDB sessions)**. D-P5-02 is **APPROVED — Option A (owner-only fixed read-only assignments, explicit revocation, no shared sensitive response caching)**. D-P5-03 through D-P5-12 remain **PENDING OWNER APPROVAL**; see `PHASE5_WEBSITE_ARCHITECTURE.md` §11 for the full decision register and exact approved wording.

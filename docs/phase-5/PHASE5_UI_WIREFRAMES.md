@@ -2,7 +2,7 @@
 
 ## Status and Scope
 - Design artifact only; no React/TypeScript/Tailwind/Recharts implementation in Phase 5. Phase 5 remains `PENDING APPROVAL`.
-- Owner decision **D-P5-01 — Authentication Architecture: APPROVED — Option B (server-side MongoDB sessions)**; D-P5-02–D-P5-12 remain **PENDING OWNER APPROVAL** (see `PHASE5_WEBSITE_ARCHITECTURE.md` §11). The UI relies on the approved `HttpOnly`/`Secure`/`SameSite=Strict` session cookie with CSRF tokens on state-changing requests; no JWT, refresh token or session token in JavaScript/localStorage. Password-reset, password-change and detailed session lifecycle UI remain **pending under D-P5-05**.
+- Owner decisions: **D-P5-01 — Authentication Architecture: APPROVED — Option B (server-side MongoDB sessions)**; **D-P5-02 — Researcher Assignment Authority and Cache Revocation: APPROVED — Option A**; D-P5-03–D-P5-12 remain **PENDING OWNER APPROVAL** (see `PHASE5_WEBSITE_ARCHITECTURE.md` §11). The UI relies on the approved `HttpOnly`/`Secure`/`SameSite=Strict` session cookie with CSRF tokens on state-changing requests; no JWT, refresh token or session token in JavaScript/localStorage. Under approved D-P5-02 Option A, owners exclusively create, view and revoke fixed `read_only` assignments without automatic expiry, owners list assignments for their projects, researchers view their own active assignments, researcher compare is limited to same-owner active-authorized projects, shared sensitive response caching is prohibited with `Cache-Control: no-store` on authenticated project and artifact responses, artifact downloads require fresh authorization on every request, and revocation takes effect on the next protected request without revoking the researcher's entire login session. Exact assignment screens, listing filters, endpoint paths/payloads and whether the owner's assignment listing includes revoked assignments historically or only active assignments are proposed design details, not separately approved by D-P5-02 and requiring clarification. Password-reset, password-change and detailed session lifecycle UI remain **pending under D-P5-05**.
 - Professional **dark cybersecurity dashboard** for developers and researchers (supplementary Track B; outside core research engine scope).
 - **All example numbers and rows in the wireframes below are MOCK DATA for layout illustration only; never treat them as real results.** All runtime numbers, ranks, tiers, explanations, evidence statuses, and metrics are rendered verbatim from `src/dep_risk` outputs via bounded API projections; no client-side scoring and no fabricated results.
 - Nullable honesty: `rank: null` renders `unranked (U1–U3)`, `s_sev: null` / `severity_aggregate: null` / `score: null` render `— (unknown / not available)`, and `unranked_or_excluded` entries are shown in a separate panel; null is never displayed as `0`, a zero risk score, "safe", or an artificial rank such as `i + 1`.
@@ -34,8 +34,8 @@
 +---------------------------------------------------------------+
 ```
 - **Role-specific navigation and permissions:**
-  - `developer` (owner): full navigation; manages own projects, uploads, assessments, assignments, reports, own sessions and own audit-log view.
-  - `researcher`: read-only navigation to Overview, assigned Projects, Findings, Risk Rankings, Sensitivity, History & Compare, Reports and Research (read-only); Upload & Analyze, assignment management, settings mutations and ground-truth/reviewer adjudication UI are hidden/disabled; visibility ends immediately when assignment is revoked.
+  - `developer` (owner): full navigation; manages own projects, uploads, assessments, assignments (exclusively creates, views, lists and revokes), reports, own sessions and own audit-log view.
+  - `researcher`: fixed `read_only` navigation to Overview, assigned Projects, Findings, Risk Rankings, Sensitivity, History & Compare (same-owner active-authorized projects only), Reports, Research (read-only) and own active assignments; Upload & Analyze, assignment management, settings mutations and ground-truth/reviewer adjudication UI are hidden/disabled; project visibility ends on the next protected request after explicit revocation without revoking the login session (approved D-P5-02 Option A).
   - `admin`: operational user-management and maintenance views only; no access to other users' raw project data without explicit authorization; administrative break-glass UI is **pending under D-P5-10**.
   - Audit-log view: owner-scoped read of the caller's audit events (visibility/retention pending under D-P5-08).
 
@@ -67,6 +67,11 @@
 | <mock> web-app | ...| prod | <mock> 4    | ...     | Open / Edit    |
 +-------------------------------------------------------------------+
 ```
+
+### Assignments (approved D-P5-02 Option A capabilities; proposed screens)
+- Owner view: list/create/revoke fixed `read_only` assignments for an owned project; no automatic expiry, revocation is explicit; revocation takes effect on the next protected request without revoking the researcher's login session.
+- Researcher self-view: view own active assignments only; no assignment management controls.
+- Exact screens, listing filters, paths/payloads and historical revoked-assignment visibility are proposed design details, not separately approved by D-P5-02; whether the owner's assignment listing includes revoked assignments historically or only active assignments remains unspecified and requires clarification.
 
 ### Upload & Analyze
 ```text
@@ -139,6 +144,7 @@ Null ranks are never coerced to `0` or `i + 1`; unranked/excluded entries are li
 |            retention metrics from compare_rankings               |
 +-------------------------------------------------------------------+
 ```
+Researcher comparison is limited to projects belonging to the same owner for which the researcher has active authorization (approved D-P5-02 Option A).
 
 ### Research (read-only)
 ```text
@@ -161,7 +167,7 @@ Curated read-only summaries are served from MongoDB (`research_overview`); no we
 |           log view, export/delete own data                        |
 +-------------------------------------------------------------------+
 ```
-Reports stream from immutable SHA-256-addressed artifacts outside the web root with authorized, hash-verified downloads, safe attachment/`nosniff` headers and bounded streaming; final report/download size limits and artifact-store location are **pending under D-P5-04**, and audit-log visibility/retention is **pending under D-P5-08**. All state-changing forms send the CSRF token; no session token is stored in JavaScript/localStorage. Password-change, active-session list/revoke and audit-view details remain **pending under D-P5-05/D-P5-08**.
+Reports stream from immutable SHA-256-addressed artifacts outside the web root with fresh authorization on every request, `Cache-Control: no-store`, hash-verified downloads, safe attachment/`nosniff` headers and bounded streaming; shared sensitive response caching is prohibited (approved D-P5-02 Option A). Final report/download size limits and artifact-store location are **pending under D-P5-04**, and audit-log visibility/retention is **pending under D-P5-08**. All state-changing forms send the CSRF token; no session token is stored in JavaScript/localStorage. Password-change, active-session list/revoke and audit-view details remain **pending under D-P5-05/D-P5-08**.
 
 ### Password Reset (pending design under D-P5-05)
 ```text
@@ -207,4 +213,4 @@ Chart values above are illustrative `[MOCK DATA]`; runtime charts use verbatim A
 - No client-side formula recomputation, no null→`0`/`i + 1` coercion, no fabricated findings, no automated remediation buttons, no ground-truth labeling UI and no reviewer adjudication functionality.
 
 ## 6. Owner Decision Status
-D-P5-01 is **APPROVED — Option B (server-side MongoDB sessions)**. D-P5-02 through D-P5-12 remain **PENDING OWNER APPROVAL**; see `PHASE5_WEBSITE_ARCHITECTURE.md` §11 for the full decision register.
+D-P5-01 is **APPROVED — Option B (server-side MongoDB sessions)**. D-P5-02 is **APPROVED — Option A (owner-only fixed read-only assignments, explicit revocation, no shared sensitive response caching)**. D-P5-03 through D-P5-12 remain **PENDING OWNER APPROVAL**; see `PHASE5_WEBSITE_ARCHITECTURE.md` §11 for the full decision register and exact approved wording.

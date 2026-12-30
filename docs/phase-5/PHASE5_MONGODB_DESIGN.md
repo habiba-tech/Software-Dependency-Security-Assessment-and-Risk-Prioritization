@@ -2,10 +2,10 @@
 
 ## Status and Scope
 - Design artifact only; no MongoDB instance, PyMongo code, index creation script, or dependency installation is part of Phase 5. All collection, field, and index designs below are **proposed**, not implemented. Phase 5 remains `PENDING APPROVAL`.
-- Owner decision **D-P5-01 — Authentication Architecture: APPROVED — Option B (server-side MongoDB sessions)**; D-P5-02–D-P5-12 remain **PENDING OWNER APPROVAL** (see `PHASE5_WEBSITE_ARCHITECTURE.md` §11).
+- Owner decisions: **D-P5-01 — Authentication Architecture: APPROVED — Option B (server-side MongoDB sessions)**; **D-P5-02 — Researcher Assignment Authority and Cache Revocation: APPROVED — Option A**; D-P5-03–D-P5-12 remain **PENDING OWNER APPROVAL** (see `PHASE5_WEBSITE_ARCHITECTURE.md` §11).
 - Database: **MongoDB**, accessed with **PyMongo** (owner decision; replaces all earlier SQLite assumptions).
 - MongoDB has a **16 MB BSON document limit**. Never assume the complete serialized `_jsonable` engine output fits in one document; enforce a conservative **8 MB BSON document target** and store exact serialized engine results and generated reports as immutable artifacts outside the web root.
-- All collections use owner-scoped authorization plus active-assignment checks for researcher reads; `src/dep_risk` remains standard-library-only and is never coupled to PyMongo.
+- All protected collections use owner-scoped authorization plus active-assignment checks for researcher reads verified against MongoDB on every protected project, assessment, comparison and artifact request (approved D-P5-02 Option A); `src/dep_risk` remains standard-library-only and is never coupled to PyMongo.
 - Companion docs: `PHASE5_WEBSITE_ARCHITECTURE.md`, `PHASE5_REST_API.md`, `PHASE5_UI_WIREFRAMES.md`.
 
 ## 1. Collections
@@ -131,16 +131,18 @@ Derived verbatim from the canonical immutable result artifact (§3); enforce the
 | `assessment_id`, `project_id`, `owner_id` | string / ObjectId | Scope and traceability. |
 | `created_at` | UTC datetime | Timestamp. |
 
-### `project_assignments` (proposed researcher read-only assignments)
+### `project_assignments` (approved D-P5-02 Option A policy; proposed unimplemented collection details)
 | Field | Type | Notes |
 |---|---|---|
 | `_id` | ObjectId | Primary key. |
 | `project_id`, `owner_id`, `researcher_id` | ObjectId | Target project, owning developer, assigned researcher. |
-| `granted_by`, `granted_at`, `revoked_at` | ObjectId / UTC datetime | Grant/revoke traceability. |
+| `granted_by`, `granted_at`, `revoked_at` | ObjectId / UTC datetime | Grant/revoke traceability; no automatic expiry, revocation is explicit via `revoked_at`. |
 | `scope` | string | Fixed `"read_only"`; researchers cannot write or delete project resources. |
 | `audit_note` | string | Human-readable reason/reference for audit log. |
 
-Assignment authority is **owner-only, proposed pending under D-P5-02**; no silent administrator privileges. Revocation invalidates access immediately on subsequent checks; no sensitive cross-user cached responses; cached-data revocation behaviour is **pending under D-P5-02**.
+Project owners exclusively create, view and revoke researcher assignments; no silent administrator privileges. Owners can list assignments for their projects, and researchers can view their own active assignments. Revocation takes effect on the next protected request but does not revoke the researcher's entire login session. Shared sensitive response caching is prohibited; authenticated project and artifact responses use `Cache-Control: no-store`, and artifact downloads require fresh authorization on every request.
+
+The approved policy above is distinct from the proposed, unimplemented collection fields and indexes below; no specific index implementation, listing filter, or historical revoked-assignment visibility has been approved. Whether the owner's assignment listing includes revoked assignments historically or only active assignments remains unspecified and requires clarification.
 
 ### `idempotency_keys` (proposed)
 | Field | Type | Notes |
@@ -169,7 +171,7 @@ Append-only with bounded retention and tamper protection (**D-P5-08** pending); 
 | `sessions` | `{token_hash: 1}` unique; `{expires_at: 1}` TTL | Approved Option B server-side session lookup/expiry; TTL cleanup behaviour pending under D-P5-05/D-P5-10. |
 | `password_reset_tokens` | `{token_hash: 1}` unique; `{user_id: 1}`; `{expires_at: 1}` TTL | Single-use short-lived hashed reset tokens (lifecycle pending under D-P5-05). |
 | `projects` | `{owner_id: 1, deleted_at: 1, updated_at: -1}` | Owner project list. |
-| `project_assignments` | `{project_id: 1, researcher_id: 1}` unique with `partialFilterExpression: {revoked_at: null}`; `{researcher_id: 1, revoked_at: 1}` | Active assignment check and researcher project list. |
+| `project_assignments` | `{project_id: 1, researcher_id: 1}` unique with `partialFilterExpression: {revoked_at: null}`; `{researcher_id: 1, revoked_at: 1}` | Proposed unimplemented indexes for active assignment check, owner assignment list for a project (active vs historical revoked scope unspecified), and researcher's own active assignments; not separately owner-approved implementation details. |
 | `uploads` | `{project_id: 1, uploaded_at: -1}`; `{package_json_sha256: 1, package_lock_sha256: 1}` | History/dedup reference. |
 | `idempotency_keys` | `{owner_id: 1, route: 1, key: 1}` unique; `{expires_at: 1}` TTL | Idempotent replay/conflict lookup (TTL pending under D-P5-03). |
 | `assessments` | `{assessment_id: 1}` unique; `{owner_id: 1, project_id: 1, created_at: -1}`; `{owner_id: 1, status: 1}` | Run lookup/history/job state. |
@@ -180,8 +182,8 @@ Append-only with bounded retention and tamper protection (**D-P5-08** pending); 
 | `audit_logs` | `{owner_id: 1, created_at: -1}`; `{request_id: 1}` | Audit queries. |
 
 ## 3. PyMongo Access Rules
-- Every protected resource read and artifact download query includes `owner_id` (except auth/session and curated research overview reads); researcher reads additionally require an active `project_assignments` record (`revoked_at` is null, `scope: "read_only"`). Comparison queries authorize **both** project IDs and produce no cross-owner existence leaks. No raw user input in `$where` or unescaped regex.
-- Assignment authority is **owner-only, proposed pending under D-P5-02**; revocation invalidates access immediately on subsequent checks; no sensitive cross-user cached responses; cached-data revocation behaviour is **pending under D-P5-02**.
+- Every protected project, assessment, comparison and artifact request verifies ownership or an active `project_assignments` record (`revoked_at` is null, `scope: "read_only"`) against MongoDB (except auth/session and curated research overview reads); queries include `owner_id` (except auth/session and curated research overview reads). Researcher comparison queries authorize **both** project IDs and require both projects to belong to the same owner with active authorization; no cross-owner existence leaks. No raw user input in `$where` or unescaped regex.
+- Assignment authority is **owner-only (approved D-P5-02 Option A)**; no administrator grant path. Owners list assignments for their projects, and researchers view their own active assignments; whether the owner's assignment listing includes revoked assignments historically or only active assignments remains unspecified and requires clarification, and proposed index/listing implementation details are not separately owner-approved. Revocation takes effect on the next protected request but does not revoke the researcher's entire login session; shared sensitive response caching is prohibited; authenticated project and artifact responses use `Cache-Control: no-store`; artifact downloads require fresh authorization on every request.
 - Pydantic v2 models validate application payloads before insert; Mongo `_id` never exposed as an API identifier where `assessment_id`/UUID is used.
 - **Canonical projection source and rebuild rule:** the immutable assessment result artifact (`assessments.result_ref`/`result_sha256`) is the single canonical source for `assessments.projections`, `findings` and `sensitivity_runs`. Derived projections are generated verbatim from that exact artifact and are rebuildable from it with no scoring, ranking, or severity recalculation; no second scoring implementation exists.
 - Enforce the 8 MB BSON document target (16 MB hard MongoDB limit) before **every** insert/update, including `sensitivity_runs` (15 variants) and all relevant collections; oversized results and reports go to the artifact store with metadata/projections in MongoDB.
@@ -192,10 +194,10 @@ Append-only with bounded retention and tamper protection (**D-P5-08** pending); 
 ## 4. Artifact Store and Caching
 - Immutable SHA-256-addressed store outside the web root for the **exact serialized `_jsonable` engine result**, generated reports, `package.json`, `package-lock.json`, OSV cache, and pinned OpenSSF snapshot; MongoDB stores `artifacts` metadata and internal references only.
 - **Canonical serialization boundary:** at assessment completion, the engine adapter serializes `_jsonable(pipeline.assess_dependencies(...))` once to exact bytes, computes SHA-256 over those exact bytes, writes the immutable artifact, and records `result_ref`, `result_sha256`, `result_bytes`, and `result_media_type` in `assessments`. The immutable artifact is never modified, truncated, or reserialized after this boundary; it is the canonical source for all derived projections (§3).
-- Artifact hash is verified before any download; raw artifact paths are never exposed to clients; downloads require owner/active-assignment authorization, safe headers (`Content-Disposition: attachment`, `X-Content-Type-Options: nosniff`) and bounded streaming. Large assessment responses return metadata plus an authorized artifact download link rather than embedding oversized results.
+- Artifact hash is verified before any download; raw artifact paths are never exposed to clients; downloads require fresh owner/active-assignment authorization on every request, `Cache-Control: no-store`, safe headers (`Content-Disposition: attachment`, `X-Content-Type-Options: nosniff`) and bounded streaming. Large assessment responses return metadata plus an authorized artifact download link rather than embedding oversized results.
 - Artifact-store technology/location and final report/download size limits are **pending owner decisions under D-P5-04**.
 - Upload processing is memory- and size-bounded; archives, executables, symlinks and path traversal are rejected; no package installation or execution. Duplicate JSON-key handling follows S1 (`input_validation.py:6-11`); any lexical pre-check is **pending under D-P5-11**.
-- OSV response cache and pinned OpenSSF snapshot artefacts are stored with `assessment_timestamp`, `cache_policy`, and `snapshot_ref` for reproducibility; egress is allowlisted to OSV and the pinned OpenSSF codeload source (**D-P5-10** pending); no malicious package execution.
+- OSV response cache and pinned OpenSSF snapshot artefacts are stored with `assessment_timestamp`, `cache_policy`, and `snapshot_ref` for reproducibility; these are upstream reproducibility artifacts, not shared sensitive authenticated project/artifact responses (shared sensitive response caching prohibited under approved D-P5-02 Option A). Egress is allowlisted to OSV and the pinned OpenSSF codeload source (**D-P5-10** pending); no malicious package execution.
 
 ## 5. Retention, Backup, and Privacy
 - Encryption at rest for MongoDB, artifact store, and backups; TLS in transit; egress allowlist restricted to OSV and pinned OpenSSF codeload (**D-P5-10** pending).
