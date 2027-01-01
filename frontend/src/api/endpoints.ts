@@ -1,0 +1,27 @@
+export const API_BASE_PATH = "/api/v1";
+
+export const ENDPOINTS = {
+  register: "/auth/register",
+  login: "/auth/login",
+  logout: "/auth/logout",
+  me: "/auth/me",
+  passwordReset: "/auth/password-reset",
+  passwordResetConfirm: "/auth/password-reset/confirm",
+  changePassword: "/auth/change-password",
+  sessions: "/auth/sessions",
+  projects: "/projects",
+  project: (projectId: string) => `/projects/${encodeURIComponent(projectId)}`,
+  projectAssignments: (projectId: string) => `/projects/${encodeURIComponent(projectId)}/assignments`,
+  projectUploads: (projectId: string) => `/projects/${encodeURIComponent(projectId)}/uploads`,
+  projectAssessments: (projectId: string) => `/projects/${encodeURIComponent(projectId)}/assessments`,
+  upload: (uploadId: string) => `/uploads/${encodeURIComponent(uploadId)}`,
+  assessment: (assessmentId: string) => `/assessments/${encodeURIComponent(assessmentId)}`,
+  assessmentStatus: (assessmentId: string) => `/assessments/${encodeURIComponent(assessmentId)}/status`,
+  assessmentFindings: (assessmentId: string) => `/assessments/${encodeURIComponent(assessmentId)}/findings`,
+  assessmentScores: (assessmentId: string) => `/assessments/${encodeURIComponent(assessmentId)}/scores`,
+  assessmentSensitivity: (assessmentId: string) => `/assessments/${encodeURIComponent(assessmentId)}/sensitivity`,
+  assessmentReport: (assessmentId: string) => `/assessments/${encodeURIComponent(assessmentId)}/report`,
+  assessmentCompare: "/assessments/compare",
+  researchOverview: "/research/overview",
+  auditLogs: "/audit-logs",
+} as const;
